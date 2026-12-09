@@ -1,66 +1,16 @@
-name: Publish AZ RemoteConnect Preview
+name: Build Windows Internet Preview
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
+    inputs:
+      relay_url:
+        description: 'Deployed wss:// relay URL; leave empty for an unconfigured preview'
+        required: false
+        default: ''
 permissions:
   contents: read
-
 jobs:
-  android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Generate AZ RemoteConnect icons
-        run: |
-          python -m pip install --disable-pip-version-check Pillow
-          python branding/build_icons.py
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@v3
-        with:
-          # The legacy "tools" package is no longer available from Google.
-          packages: platform-tools
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Restore release signing key (optional, never printed)
-        env:
-          AZ_KEYSTORE_B64: ${{ secrets.AZ_KEYSTORE_B64 }}
-          AZ_KEYSTORE_PASSWORD: ${{ secrets.AZ_KEYSTORE_PASSWORD }}
-          AZ_KEY_ALIAS: ${{ secrets.AZ_KEY_ALIAS }}
-          AZ_KEY_PASSWORD: ${{ secrets.AZ_KEY_PASSWORD }}
-        run: |
-          if [ -n "$AZ_KEYSTORE_B64" ] && [ -n "$AZ_KEYSTORE_PASSWORD" ] && [ -n "$AZ_KEY_ALIAS" ] && [ -n "$AZ_KEY_PASSWORD" ]; then
-            mkdir -p android/signing
-            printf '%s' "$AZ_KEYSTORE_B64" | base64 --decode > android/signing/upload.jks
-            echo "AZ_KEYSTORE_PATH=$GITHUB_WORKSPACE/android/signing/upload.jks" >> "$GITHUB_ENV"
-          fi
-      - name: Build viewer APK and full AAB
-        env:
-          AZ_KEYSTORE_PASSWORD: ${{ secrets.AZ_KEYSTORE_PASSWORD }}
-          AZ_KEY_ALIAS: ${{ secrets.AZ_KEY_ALIAS }}
-          AZ_KEY_PASSWORD: ${{ secrets.AZ_KEY_PASSWORD }}
-        run: gradle -p android --no-daemon assembleViewerDebug bundleFullRelease
-      - run: cp android/app/build/outputs/apk/viewer/debug/app-viewer-debug.apk AZ-RemoteConnect-Viewer-debug.apk
-      - name: Include Play-signed AAB only if signing secrets are complete
-        if: ${{ env.AZ_KEYSTORE_PATH != '' }}
-        shell: bash
-        run: cp android/app/build/outputs/bundle/fullRelease/app-full-release.aab AZ-RemoteConnect-Full-Play-signed.aab
-      - uses: actions/upload-artifact@v4
-        with:
-          name: preview-android
-          path: |
-            AZ-RemoteConnect-Viewer-debug.apk
-            AZ-RemoteConnect-Full-Play-signed.aab
-          if-no-files-found: error
   windows:
     runs-on: windows-latest
     steps:
@@ -68,52 +18,28 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Generate Windows application icon
-        shell: pwsh
+      - name: Generate application icons
         run: |
           python -m pip install --disable-pip-version-check Pillow
           python branding/build_icons.py
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - shell: pwsh
-        run: dotnet publish windows/AZRemoteConnect.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/windows
-      - shell: pwsh
+      - name: Publish standalone Windows preview
+        shell: pwsh
+        env:
+          RELAY_URL: ${{ inputs.relay_url }}
         run: |
-          Copy-Item publish/windows/AZRemoteConnect.exe AZ-RemoteConnect-Windows-x64.exe
-          Compress-Archive -Path publish/windows/* -DestinationPath AZ-RemoteConnect-Windows-complete.zip -Force
+          if ($env:RELAY_URL) {
+            $uri = [uri]$env:RELAY_URL
+            if ($uri.Scheme -ne 'wss' -or $uri.AbsolutePath -ne '/' -or $uri.Query -or $uri.Fragment -or $uri.UserInfo) {
+              throw 'Use a wss:// hostname without a path, credentials, query or fragment.'
+            }
+          }
+          dotnet publish windows/AZRemoteConnect.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true "-p:RelayEndpoint=$env:RELAY_URL" -o publish/internet
+          if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
       - uses: actions/upload-artifact@v4
         with:
-          name: preview-windows
-          path: |
-            AZ-RemoteConnect-Windows-x64.exe
-            AZ-RemoteConnect-Windows-complete.zip
+          name: AZ-RemoteConnect-Windows-Internet-Preview
+          path: publish/internet/AZRemoteConnect.exe
           if-no-files-found: error
-  release:
-    needs: [android, windows]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: preview-*
-          merge-multiple: true
-          path: release
-      - name: Verify and checksum
-        run: |
-          test -s release/AZ-RemoteConnect-Viewer-debug.apk
-          test -s release/AZ-RemoteConnect-Windows-x64.exe
-          test -s release/AZ-RemoteConnect-Windows-complete.zip
-          cd release && sha256sum AZ-RemoteConnect-* > SHA256SUMS.txt
-      - name: Publish safer viewer distribution preview
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          TAG="v0.5.2-tls-fix.${GITHUB_RUN_NUMBER}"
-          FILES=(release/AZ-RemoteConnect-Viewer-debug.apk release/AZ-RemoteConnect-Windows-x64.exe release/AZ-RemoteConnect-Windows-complete.zip release/SHA256SUMS.txt)
-          if [ -s release/AZ-RemoteConnect-Full-Play-signed.aab ]; then
-            FILES+=(release/AZ-RemoteConnect-Full-Play-signed.aab)
-          fi
-          gh release create "$TAG" "${FILES[@]}" --target "$GITHUB_SHA" --title "AZ RemoteConnect TLS Compatibility Preview $GITHUB_RUN_NUMBER" --notes "VERSION 0.5.2 TLS PREVIEW: Android host TLS 1.2 hardware-key handshake self-test; explicit ECDHE_RSA/AES-GCM and detailed Windows TLS diagnostics. Existing features: Trusted Wi-Fi or hotspot + device IP + temporary six-digit pairing code, without manual certificate verification entry or first-use trust dialog. Host approval remains mandatory; TLS identity is saved automatically after successful pairing and identity changes are blocked.  Android blue dashboard, small live preview, dedicated full-screen remote session page, local saved devices/history, explicit trusted SHA256 certificate pins, bounded reconnect with fresh host authorization, keyboard shortcuts, double-click, drag and two-finger scroll. Windows host offers adaptive JPEG Smooth/Balanced/Data Saver with approximate 12-30 fps targets and computer system audio streaming to Android. Actual performance is device/network dependent; hardware H.264 encoding and precise audio/video sync are not implemented. This Viewer APK is debug-signed and cannot accept Android remote-touch Accessibility gestures; full Android AAB is published only with privately configured signing credentials. Keep TCP 48765 private to LAN or VPN." --prerelease

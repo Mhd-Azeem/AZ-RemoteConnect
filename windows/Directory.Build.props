@@ -1,0 +1,4 @@
+<Project>
+  <PropertyGroup><RelayEndpoint Condition="'$(RelayEndpoint)' == ''"></RelayEndpoint></PropertyGroup>
+  <ItemGroup><AssemblyMetadata Include="RelayEndpoint" Value="$(RelayEndpoint)" /></ItemGroup>
+</Project>

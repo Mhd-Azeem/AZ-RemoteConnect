@@ -1,3 +1,5 @@
+> Windows internet preview 0.6.0: see [hosting and setup](docs/WINDOWS_INTERNET_PREVIEW.md). This branch now starts the Windows device-ID app. No public relay is deployed. Android and the older LAN documentation below describe the earlier version.
+
 # AZ RemoteConnect
 
 Open-source-in-progress remote access suite targeting Android and Windows.

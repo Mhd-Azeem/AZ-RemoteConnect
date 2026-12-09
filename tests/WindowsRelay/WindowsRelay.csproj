@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+ <ItemGroup>
+  <Compile Include="../../windows/InternetClient.cs" Link="InternetClient.cs" />
+  <Compile Include="../../windows/WebSocketStream.cs" Link="WebSocketStream.cs" />
+  <Compile Include="../../windows/RemoteTransport.cs" Link="RemoteTransport.cs" />
+  <Compile Include="../../windows/LanHost.cs" Link="LanHost.cs" />
+  <PackageReference Include="NAudio" Version="2.2.1" />
+  <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+ </ItemGroup>
+</Project>

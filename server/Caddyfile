@@ -1,0 +1,4 @@
+{$AZ_DOMAIN} {
+    # No access log: tunnel tickets and registration credentials must not be logged.
+    reverse_proxy relay:8787
+}

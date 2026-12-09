@@ -16,3 +16,8 @@ dist/
 *.log
 .idea/
 .vscode/
+publish/
+windows/azremoteconnect.ico
+windows/azremoteconnect-logo.png
+android/app/src/main/res/mipmap-*/
+server/data/

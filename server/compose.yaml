@@ -1,0 +1,27 @@
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    volumes:
+      - device-data:/app/data
+    networks: [relay]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      AZ_DOMAIN: ${AZ_DOMAIN:?Set AZ_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [relay]
+volumes:
+  device-data:
+  caddy-data:
+  caddy-config:
+networks:
+  relay:

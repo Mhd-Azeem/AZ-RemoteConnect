@@ -42,28 +42,34 @@ internal sealed class LanHost : IAsyncDisposable
             _ = HandleClient(client);
         }
     }
-    private async Task HandleClient(TcpClient client)
+    // Only call with a one-use tunnel ticket issued after this PC approved the
+    // request on its authenticated control connection. LAN pairing stays separate.
+    public Task HandleRelayAsync(Stream stream) => HandleClient(null, stream);
+    private async Task HandleClient(TcpClient? client, Stream? relay = null)
     {
         using (client)
         {
             try
             {
-                if (Interlocked.Increment(ref attempts) > 30) return;
-                using var tls = new SslStream(client.GetStream(), false);
-                await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = certificate, EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13 });
+                if (relay == null && Interlocked.Increment(ref attempts) > 30) return;
+                using var tls = new SslStream(relay ?? client!.GetStream(), false);
+                using var handshake = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+                handshake.CancelAfter(TimeSpan.FromSeconds(20));
+                await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = certificate, EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13 }, handshake.Token);
                 using var hello = await RemoteTransport.ReadAsync(tls, stop.Token);
                 var submittedCode = RemoteTransport.Field(hello, "code");
-                if (RemoteTransport.Field(hello, "type") != "pair" ||
+                if (RemoteTransport.Field(hello, "type") != "pair") return;
+                if (relay == null && (
                     submittedCode.Length != 6 ||
                     !System.Text.RegularExpressions.Regex.IsMatch(submittedCode, "^[0-9]{6}$") ||
                     !CryptographicOperations.FixedTimeEquals(
                         System.Text.Encoding.ASCII.GetBytes(submittedCode),
-                        System.Text.Encoding.ASCII.GetBytes(PairCode))) return;
-                if (!await approve()) return;
+                        System.Text.Encoding.ASCII.GetBytes(PairCode)))) return;
+                if (relay == null && !await approve()) return;
                 await RemoteTransport.SendAsync(tls, new { type = "approved" }, stop.Token);
                 using var sessionStop = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
                 var settings = new StreamSettings();
-                var frames = SendFramesAndAudio(tls, sessionStop.Token, settings);
+                var frames = SendFramesAndAudio(tls, sessionStop.Token, settings, relay == null);
                 try
                 {
                     while (!sessionStop.IsCancellationRequested)
@@ -109,8 +115,8 @@ internal sealed class LanHost : IAsyncDisposable
                         }
                         else if (kind == "relative")
                         {
-                            if (double.TryParse(RemoteTransport.Field(command, "dx"), out var dx) &&
-                                double.TryParse(RemoteTransport.Field(command, "dy"), out var dy) &&
+                            if (double.TryParse(RemoteTransport.Field(command, "dx"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var dx) &&
+                                double.TryParse(RemoteTransport.Field(command, "dy"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var dy) &&
                                 double.IsFinite(dx) && double.IsFinite(dy) &&
                                 Math.Abs(dx) <= 2000 && Math.Abs(dy) <= 2000)
                             {
@@ -129,8 +135,8 @@ internal sealed class LanHost : IAsyncDisposable
                         }
                         else if (kind == "mouse")
                         {
-                            if (!double.TryParse(RemoteTransport.Field(command, "x"), out var x) || !double.TryParse(RemoteTransport.Field(command, "y"), out var y)) continue;
-                            if (x < 0 || x > 1 || y < 0 || y > 1) continue;
+                            if (!double.TryParse(RemoteTransport.Field(command, "x"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x) || !double.TryParse(RemoteTransport.Field(command, "y"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var y)) continue;
+                            if (!double.IsFinite(x) || !double.IsFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) continue;
                             var bounds = SystemInformation.VirtualScreen;
                             Cursor.Position = new Point(bounds.Left + (int)(x * (bounds.Width-1)), bounds.Top + (int)(y * (bounds.Height-1)));
                             var action = RemoteTransport.Field(command, "action");
@@ -140,13 +146,23 @@ internal sealed class LanHost : IAsyncDisposable
                         }
                     }
                 }
-                finally { sessionStop.Cancel(); try { await frames; } catch { } }
+                finally
+                {
+                    sessionStop.Cancel();
+                    mouse_event(0x0004 | 0x0010, 0, 0, 0, UIntPtr.Zero);
+                    try { await frames; } catch { }
+                }
             }
             catch (Exception) { /* network/session ended */ }
         }
     }
     [StructLayout(LayoutKind.Sequential)] private struct INPUT { public uint type; public InputUnion data; }
-    [StructLayout(LayoutKind.Explicit)] private struct InputUnion { [FieldOffset(0)] public KEYBDINPUT keyboard; }
+    [StructLayout(LayoutKind.Explicit)] private struct InputUnion
+    {
+        [FieldOffset(0)] public KEYBDINPUT keyboard;
+        [FieldOffset(0)] public MOUSEINPUT mouse; // Native INPUT union must include its largest member.
+    }
+    [StructLayout(LayoutKind.Sequential)] private struct MOUSEINPUT { public int dx, dy; public uint data, flags, time; public UIntPtr extra; }
     [StructLayout(LayoutKind.Sequential)] private struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public UIntPtr extra; }
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, INPUT[] inputs, int size);
     private static void SendUnicode(char character)
@@ -234,17 +250,17 @@ internal sealed class LanHost : IAsyncDisposable
     }
     // Loopback capture records the Windows default playback device, not the microphone.
     // Audio messages share the existing TLS stream with video so no second unauthenticated port is opened.
-    private static async Task SendFramesAndAudio(Stream stream, CancellationToken ct, StreamSettings settings)
+    private static async Task SendFramesAndAudio(Stream stream, CancellationToken ct, StreamSettings settings, bool enableAudio)
     {
-        using var capture = new WasapiLoopbackCapture();
-        var format = capture.WaveFormat;
+        using var capture = enableAudio ? new WasapiLoopbackCapture() : null;
+        var format = capture?.WaveFormat ?? new WaveFormat();
         var pending = new ConcurrentQueue<byte[]>();
         int queued = 0;
-        bool supported = format.Encoding == WaveFormatEncoding.IeeeFloat && format.BitsPerSample == 32
-                         || format.Encoding == WaveFormatEncoding.Pcm && format.BitsPerSample == 16;
+        bool supported = capture != null && (format.Encoding == WaveFormatEncoding.IeeeFloat && format.BitsPerSample == 32
+                         || format.Encoding == WaveFormatEncoding.Pcm && format.BitsPerSample == 16);
         if (supported)
         {
-            capture.DataAvailable += (sender, args) =>
+            capture!.DataAvailable += (sender, args) =>
             {
                 int sampleBytes = format.BitsPerSample / 8;
                 int samples = args.BytesRecorded / (sampleBytes * format.Channels);
@@ -308,7 +324,7 @@ internal sealed class LanHost : IAsyncDisposable
         }
         finally
         {
-            if (supported) capture.StopRecording();
+            if (supported) capture!.StopRecording();
         }
     }
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
