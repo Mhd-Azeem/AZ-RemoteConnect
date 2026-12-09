@@ -1,4 +1,4 @@
-> Windows internet preview 0.6.0: see [hosting and setup](docs/WINDOWS_INTERNET_PREVIEW.md). This branch now starts the Windows device-ID app. No public relay is deployed. Android and the older LAN documentation below describe the earlier version.
+> Windows internet preview 0.6.1: the device-ID relay is deployed on Cloudflare Free in the separate Azeem07 account. See [Cloudflare deployment](cloudflare/README.md) and the Windows usage guide. Android and the older LAN documentation below describe the earlier version.
 
 # AZ RemoteConnect
 

@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>AZRemoteConnect</AssemblyName>
-    <Version>0.6.0</Version>
+    <Version>0.6.1</Version>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <ApplicationIcon>azremoteconnect.ico</ApplicationIcon>
   </PropertyGroup>

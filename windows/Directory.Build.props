@@ -1,4 +1,4 @@
 <Project>
-  <PropertyGroup><RelayEndpoint Condition="'$(RelayEndpoint)' == ''"></RelayEndpoint></PropertyGroup>
+  <PropertyGroup><RelayEndpoint Condition="'$(RelayEndpoint)' == ''">wss://az-remoteconnect.azeem07.workers.dev/</RelayEndpoint></PropertyGroup>
   <ItemGroup><AssemblyMetadata Include="RelayEndpoint" Value="$(RelayEndpoint)" /></ItemGroup>
 </Project>

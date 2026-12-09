@@ -32,7 +32,7 @@
    <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
     <DockPanel Margin="0,0,0,12"><TextBlock Text="REMOTE DESKTOP" Foreground="#A6BDD9" VerticalAlignment="Center"/>
      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button Content="Full screen" Click="FullScreen_Click"/><Button Content="Send text" Click="Text_Click"/>
-      <ComboBox x:Name="Quality" SelectedIndex="1" SelectionChanged="Quality_Changed" Width="130" VerticalContentAlignment="Center"><ComboBoxItem Content="Data saver"/><ComboBoxItem Content="Balanced"/><ComboBoxItem Content="Smooth"/></ComboBox>
+      <ComboBox x:Name="Quality" SelectedIndex="0" SelectionChanged="Quality_Changed" Width="130" VerticalContentAlignment="Center"><ComboBoxItem Content="Data saver"/><ComboBoxItem Content="Balanced"/><ComboBoxItem Content="Smooth"/></ComboBox>
      </StackPanel>
     </DockPanel>
     <Image Grid.Row="1" x:Name="Desktop" Stretch="Uniform" Focusable="True" MouseDown="Desktop_MouseDown" MouseUp="Desktop_MouseUp" MouseMove="Desktop_MouseMove" MouseWheel="Desktop_MouseWheel" PreviewKeyDown="Desktop_KeyDown" PreviewTextInput="Desktop_TextInput"/>

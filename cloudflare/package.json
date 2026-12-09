@@ -1,0 +1,15 @@
+{
+  "name": "az-remoteconnect-cloudflare",
+  "version": "0.6.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 18788",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "4.172.1",
+    "ws": "^8.18.0"
+  }
+}

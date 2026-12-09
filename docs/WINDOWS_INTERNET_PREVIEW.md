@@ -1,3 +1,5 @@
+> Historical 0.6.0 hosting preparation. For the deployed 0.6.1 free relay, see [cloudflare/README.md](../cloudflare/README.md).
+
 # Windows internet preview (0.6.0)
 
 Locally built development preview based on upstream commit

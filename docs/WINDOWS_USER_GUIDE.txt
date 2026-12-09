@@ -1,0 +1,49 @@
+AZ RemoteConnect 0.6.1 — Windows to Windows
+
+Use AZ-RemoteConnect-Windows-0.6.1.exe on BOTH PCs.
+This file includes its server address. No VPN, .NET installation, server setup
+or API key is needed on either PC. Replace the older 0.6.0 development preview.
+
+1. Open the EXE on the PC in Sri Lanka and the PC in Oman.
+2. Wait until each app says Online and displays its eight-digit device ID.
+3. On the Oman PC, enter the Sri Lankan PC's ID and click Connect.
+4. Someone at the Sri Lankan PC must approve. Only approve someone you expect:
+   approval grants screen viewing and mouse/keyboard control.
+5. Either person can End session. Go offline or close the app to stop access.
+
+Both PCs need internet and must stay awake. Keep the application open. Your ID
+is saved for this Windows user profile and server. Copy only the EXE to another
+PC; do not copy device credentials or Windows certificates.
+
+HOSTING AND QUOTAS
+The relay runs at https://az-remoteconnect.azeem07.workers.dev in the separate
+Cloudflare account Azeem07 (2e5850f6c277ae520ab55616663cad1c). This account had
+no Workers or Pages projects before deployment. The other account containing
+your existing API Workers was not changed. This deployment uses Azeem07's
+quotas, rather than that other account's Worker quota.
+
+Workers Free and SQLite Durable Objects are used. No paid plan was activated.
+The ongoing free tier has daily limits; it is not an unlimited or guaranteed
+forever service. On quota exhaustion, access may stop until the daily reset
+(00:00 UTC / 05:30 Sri Lanka time).
+
+Sessions are limited to two hours. A new session requires fresh host approval.
+Data saver is the default; higher quality consumes more data.
+
+VALIDATION
+Cloudflare relay tests passed for simulated hibernation, saved IDs, credential
+rejection, approval checks, one-use tickets, duplex traffic, timeout, request
+throttling and disconnect cleanup. Two Windows clients connected through the
+LIVE Cloudflare endpoint, established inner TLS, received and decoded a real
+desktop JPEG, stopped the session, and retained an ID across reconnection.
+Oman-to-Sri Lanka use on two separate physical PCs remains untested.
+
+LIMITATIONS
+Unsigned development preview. No unattended access, login-screen or UAC secure
+desktop control, file transfer, clipboard sync or PC-to-PC audio. Windows may
+block input to elevated applications. The relay is trusted as the device
+directory. The product has not received an independent security audit.
+
+IF NO ID APPEARS
+Check internet connectivity and click Go online. If the daily free quota is
+exhausted, wait for the reset. No API key should be entered into this app.

@@ -21,3 +21,6 @@ windows/azremoteconnect.ico
 windows/azremoteconnect-logo.png
 android/app/src/main/res/mipmap-*/
 server/data/
+.wrangler/
+.dev.vars
+.dev.vars.*
