@@ -171,7 +171,7 @@ class MainActivity : Activity() {
         brand.addView(textLine("Control your PC, from anywhere on your trusted network", 11f, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(blueButton("⚙") {
-            infoDialog("Settings and privacy", "Enter the host IP and its temporary six-digit code on the same trusted Wi-Fi/hotspot. The connection is encrypted, host consent is required, and approved device identity is remembered automatically. Do not expose TCP 48765 to the public internet.")
+            infoDialog("Settings and privacy", "Enter the host IP and its temporary six-digit code over trusted Wi-Fi/hotspot or a private VPN such as Tailscale. The connection is encrypted, host consent is required, and approved device identity is remembered automatically. Do not expose TCP 48765 to the public internet.")
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
         dashboardPage.addView(header)
         addSpace(dashboardPage, 15)
@@ -191,7 +191,7 @@ class MainActivity : Activity() {
         deviceHead.addView(identity, LinearLayout.LayoutParams(0, -2, 1f))
         deviceCard.addView(deviceHead)
         addSpace(deviceCard, 7)
-        hostInput = field("Laptop or phone IP address", "192.168.1.2")
+        hostInput = field("Host IP or private VPN hostname", "192.168.1.2")
         codeInput = field("6-digit pairing code")
         for (input in listOf(hostInput, codeInput)) {
             val lp = LinearLayout.LayoutParams(-1, dp(48))
@@ -542,10 +542,10 @@ class MainActivity : Activity() {
             }
         } catch (_: Exception) { }
         val ipInfo = if (grouped.isNotEmpty()) grouped.distinct().joinToString(" • ")
-            else "No local Wi-Fi/hotspot interface detected"
+            else "No local Wi-Fi/hotspot or VPN interface detected"
         val warning = if (grouped.isEmpty() && carrierCount > 0)
             "\nMobile carrier IPs are not usable as a hotspot host address. On the connected laptop, check ipconfig for its Default Gateway. Use that gateway as the phone IP."
-            else "\nUse an IP from the same Wi-Fi/hotspot network as the controlling device."
+            else "\nUse the host Wi-Fi IP or private VPN IP (Tailscale: 100.x.y.z). Both devices must join the same authorized VPN."
         return "READY • Host address: $ipInfo • TCP 48765\n" +
             "Pairing code: " + service.code + "\n" +
             (if (service.activeClient) "● Connected to an approved viewer" else "● Waiting for a viewer") +
@@ -655,7 +655,7 @@ class MainActivity : Activity() {
         stopRequested = false
         running = true
         connectButton.isEnabled = false
-        info("Connecting to $ip:48765 ...")
+        info("Connecting to $ip:48765 (Wi-Fi or private VPN) ...")
         thread(name = "az-remote-reconnect") {
             var failures = 0
             while (running && !stopRequested && failures < 4) {
