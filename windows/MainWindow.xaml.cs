@@ -113,7 +113,7 @@ public partial class MainWindow : Window
 
     private void ExplainSettings()
     {
-        ShowInformation("Connection security", "Connect on the same trusted Wi-Fi or hotspot with the host IP and its current six-digit pairing code. The host must approve every incoming session. TLS encryption remains enabled, and after an approved first pairing the full host identity is remembered automatically. If that identity later changes, the connection is blocked until you intentionally forget the saved host. No extra verification code is required. Do not forward port 48765 to the public internet.");
+        ShowInformation("Connection security", "Connect over trusted Wi-Fi, hotspot or a private VPN (such as Tailscale) with the host IP and its current six-digit pairing code. The host must approve every incoming session. TLS encryption remains enabled, and after an approved first pairing the full host identity is remembered automatically. If that identity later changes, the connection is blocked until you intentionally forget the saved host. No extra verification code is required. Do not forward port 48765 to the public internet.");
     }
 
     private void ShowInformation(string title, string message) =>
@@ -132,7 +132,7 @@ public partial class MainWindow : Window
             });
             host.Start();
             HostDetails.Text = "Temporary six-digit pairing code: " + host.PairCode +
-                "\nPort 48765 • The other device needs only your Wi-Fi IP and this code. You must approve each session.";
+                "\nPort 48765 • Use your Wi-Fi IP or private VPN IP (Tailscale: 100.x.y.z) and this code. You must approve each session.";
             SetStatus("Hosting PC screen. Waiting for an approved peer.");
         }
         catch (Exception ex)
@@ -181,7 +181,7 @@ public partial class MainWindow : Window
         }
         if (string.IsNullOrWhiteSpace(address) || address.Length > 253)
         {
-            SetStatus("Enter a valid phone IP address or VPN hostname.");
+            SetStatus("Enter a valid host IP address or private VPN hostname.");
             return;
         }
         if (!int.TryParse(RemotePort.Text.Trim(), out var port) || port < 1 || port > 65535)
